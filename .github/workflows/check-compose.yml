@@ -1,0 +1,53 @@
+name: Проверка Docker Compose
+on:
+  push:
+    branches: [check/docker-compose]
+permissions:
+  contents: read
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Подготовить тестовый CSV в локальном S3
+        run: |
+          python -m venv "$RUNNER_TEMP/s3env"
+          source "$RUNNER_TEMP/s3env/bin/activate"
+          pip -q install 'moto[server]' boto3
+          moto_server -H 0.0.0.0 -p 5000 > "$RUNNER_TEMP/moto.log" 2>&1 &
+          curl --retry 15 --retry-all-errors --retry-delay 1 -fsS http://localhost:5000/ >/dev/null
+          python - <<'PY'
+          import boto3, csv, io, json
+          s3 = boto3.client("s3", endpoint_url="http://localhost:5000", region_name="us-east-1",
+                            aws_access_key_id="test", aws_secret_access_key="test")
+          s3.create_bucket(Bucket="fixture")
+          with open("request.json") as f:
+              row = json.load(f)
+          buf = io.StringIO()
+          writer = csv.DictWriter(buf, fieldnames=[*row, "price"])
+          writer.writeheader()
+          for i in range(100):
+              writer.writerow({**row, "beds": 1 + i % 4, "price": 80 + i % 4 * 25})
+          s3.put_object(Bucket="fixture", Key="train.csv", Body=buf.getvalue().encode())
+          PY
+          gateway=$(docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}')
+          cat > .env <<ENV
+          AWS_ACCESS_KEY_ID=test
+          AWS_SECRET_ACCESS_KEY=test
+          AWS_DEFAULT_REGION=us-east-1
+          S3_ENDPOINT_URL=http://$gateway:5000
+          S3_BUCKET=fixture
+          S3_KEY=train.csv
+          ENV
+      - name: Собрать образы, обучить модель и запросить прогноз
+        run: |
+          docker compose up --build -d
+          test "$(docker inspect -f '{{.State.ExitCode}}' "$(docker compose ps -aq train)")" = 0
+          curl --retry 20 --retry-all-errors --retry-delay 1 -fsS -H 'Content-Type: application/json' --data-binary @request.json http://localhost:8000/predict | tee "$RUNNER_TEMP/prediction.json"
+          python -c 'import json,sys; p=json.load(open(sys.argv[1]))["price_gbp"]; assert isinstance(p,(int,float)) and p > 0' "$RUNNER_TEMP/prediction.json"
+      - name: Логи и остановка
+        if: always()
+        run: |
+          docker compose logs || true
+          docker compose down -v || true
