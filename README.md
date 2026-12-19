@@ -43,3 +43,13 @@ Invoke-RestMethod -Uri http://localhost:8000/predict -Method Post -ContentType a
 | `train.py`, `Dockerfile.train` | Обучение и сохранение модели. |
 | `app.py`, `Dockerfile.api` | FastAPI и обработка запроса `POST /predict`. |
 | `compose.yaml` | Порядок запуска и общий том для модели. |
+
+## ДЗ2
+
+В отдельном окружении Python 3.12 из корня проекта установите зависимости:
+
+```sh
+python -m pip install -r requirements-hw2.txt
+```
+
+Для сравнения моделей заполните `.env` по инструкции выше и запустите все ячейки `03_mlflow.ipynb` в Jupyter с этим окружением. Ноутбук сравнивает два значения `min_samples_leaf` на одной тестовой выборке. Параметры и метрики сохраняются в `mlflow.db`, обученные Pipeline — в `mlruns/`. Таблица в конце показывает только два текущих запуска.

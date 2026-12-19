@@ -10,3 +10,6 @@ data/
 models/
 *.pkl
 .DS_Store
+mlflow.db*
+mlruns/
+mlartifacts/
