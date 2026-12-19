@@ -55,3 +55,5 @@ python -m pip install -r requirements-hw2.txt
 Для работы с ноутбуками заполните `.env` по инструкции выше. Откройте нужный ноутбук в Jupyter из корня проекта, выберите это окружение и выполните ячейки сверху вниз. Для сравнения моделей откройте `03_mlflow.ipynb`. Ноутбук сравнивает два значения `min_samples_leaf` на одной тестовой выборке. Параметры и метрики сохраняются в `mlflow.db`, обученные Pipeline — в `mlruns/`. Таблица в конце показывает только два текущих запуска.
 
 Для запуска только тестов достаточно установить `python -m pip install -r requirements-test.txt` и выполнить `pytest` из корня проекта. Тесты проверяют чтение CSV, обработку пропусков и новых районов, сохранение модели и ответ `POST /predict`. Данные создаются в тестах, запрос к S3 имитируется, а FastAPI запускается внутри TestClient.
+
+При `push` и `pull_request` GitHub Actions устанавливает `requirements-test.txt` и запускает тот же `pytest` на Python 3.12. [Результаты проверок](https://github.com/ilmonax/airbnb-mlops-hw1/actions/workflows/tests.yml).
